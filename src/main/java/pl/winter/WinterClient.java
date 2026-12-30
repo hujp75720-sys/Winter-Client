@@ -3,6 +3,7 @@ package pl.winter;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
@@ -28,6 +29,8 @@ public class WinterClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         load();
+        DiscordManager.start();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> DiscordManager.stop());
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Winter Client Menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "Winter Client"));
         HudRenderCallback.EVENT.register((context, tickDelta) -> Hud.render(context));
