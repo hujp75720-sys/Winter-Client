@@ -16,7 +16,6 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import org.lwjgl.glfw.GLFW;
 
@@ -28,10 +27,11 @@ public class WinterClient implements ClientModInitializer {
     public static KeyBinding menuKey, emoteKey;
     public static int combo;
     private long lastHit;
-    private Integer oldFov;
+    private Integer oldFov, zoomFov;
+    public static double reach;
+    public static final long START = System.currentTimeMillis();
     private boolean hitboxes, chunks;
-    private boolean sprinting, bright, wasOnGround = true;
-    private int age;
+    private boolean sprinting, bright;
 
     @Override
     public void onInitializeClient() {
@@ -45,6 +45,7 @@ public class WinterClient implements ClientModInitializer {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (!world.isClient) return ActionResult.PASS;
             combo++;
+            reach = player.getEyePos().distanceTo(hit != null ? hit.getPos() : entity.getBoundingBox().getCenter());
             lastHit = System.currentTimeMillis();
             if (Module.HIT_SOUND.enabled) player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.6f);
             if (Module.HIT_PARTICLES.enabled) {
@@ -75,7 +76,6 @@ public class WinterClient implements ClientModInitializer {
             }
         }
         if (mc.player == null || mc.world == null) return;
-        age++;
         Emote.tick(mc);
         if (mc.player.hurtTime > 0 || System.currentTimeMillis() - lastHit > 3000) combo = 0;
 
@@ -110,33 +110,16 @@ public class WinterClient implements ClientModInitializer {
             bright = false;
         }
 
-        double dx = mc.player.getX() - mc.player.prevX;
-        double dz = mc.player.getZ() - mc.player.prevZ;
-        if (dx * dx + dz * dz > 0.001) {
-            if (Module.SNOW_TRAIL.enabled) trail(mc, ParticleTypes.SNOWFLAKE);
-            if (Module.STAR_TRAIL.enabled) trail(mc, ParticleTypes.END_ROD);
-            if (Module.HEART_TRAIL.enabled && age % 4 == 0) trail(mc, ParticleTypes.HEART);
-            if (Module.FLAME_TRAIL.enabled) trail(mc, ParticleTypes.FLAME);
-        }
-        if (Module.HALO.enabled && age % 2 == 0) ring(mc, ParticleTypes.END_ROD, 0.4, 2.25, 6);
+        Visuals.tick(mc);
 
-        boolean onGround = mc.player.isOnGround();
-        if (Module.JUMP_RING.enabled && wasOnGround && !onGround && mc.player.getVelocity().y > 0) {
-            ring(mc, ParticleTypes.SNOWFLAKE, 0.8, 0.1, 24);
-        }
-        wasOnGround = onGround;
-    }
-
-    private void trail(MinecraftClient mc, ParticleEffect type) {
-        double ox = (Math.random() - 0.5) * 0.5, oz = (Math.random() - 0.5) * 0.5;
-        mc.world.addParticle(type, mc.player.getX() + ox, mc.player.getY() + 0.15, mc.player.getZ() + oz, 0, 0.01, 0);
-    }
-
-    private void ring(MinecraftClient mc, ParticleEffect type, double radius, double height, int points) {
-        for (int i = 0; i < points; i++) {
-            double a = Math.PI * 2 * i / points + age * 0.1;
-            mc.world.addParticle(type, mc.player.getX() + Math.cos(a) * radius, mc.player.getY() + height,
-                    mc.player.getZ() + Math.sin(a) * radius, 0, 0, 0);
+        boolean zoom = Module.ZOOM.enabled && mc.currentScreen == null
+                && InputUtil.isKeyPressed(window, GLFW.GLFW_KEY_C);
+        if (zoom && zoomFov == null) {
+            zoomFov = mc.options.getFov().getValue();
+            mc.options.getFov().setValue(30);
+        } else if (!zoom && zoomFov != null) {
+            mc.options.getFov().setValue(zoomFov);
+            zoomFov = null;
         }
     }
 

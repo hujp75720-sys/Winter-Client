@@ -1,11 +1,9 @@
 package pl.winter;
 
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -13,8 +11,9 @@ import java.util.Arrays;
 import java.util.List;
 
 public class MenuScreen extends Screen {
-    private static final int TILE_H = 54, GAP = 6, SIDE = 32;
-    private static final Item[] TABS = {Items.CHEST, Items.MAP, Items.REDSTONE, Items.FIREWORK_ROCKET};
+    private static final int TILE_H = 54, GAP = 6, SIDE = 84;
+    private static final String[] TABS_PL = {"Wszystkie", "HUD", "Gra", "Visuals"};
+    private static final String[] TABS_EN = {"All", "HUD", "Game", "Visuals"};
     private Module binding;
     private Module.Cat cat = Module.Cat.ALL;
     private String search = "";
@@ -25,7 +24,7 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(440, width - 12);
+        pw = Math.min(480, width - 12);
         ph = Math.min(270, height - 12);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
@@ -64,7 +63,7 @@ public class MenuScreen extends Screen {
         super.render(ctx, mouseX, mouseY, delta);
         boolean pl = WinterClient.polish;
         Hud.rounded(ctx, px, py, pw, ph, 0xFA0F0F12);
-        ctx.drawCenteredTextWithShadow(textRenderer, "§b❄", px + SIDE / 2 + 2, py + 14, 0xFFFFFFFF);
+        ctx.drawText(textRenderer, "§b❄ §fWinter", px + 10, py + 14, 0xFFFFFFFF, false);
         ctx.drawText(textRenderer, pl ? "Moduły" : "Modules", px + SIDE + 8, py + 14, 0xFFFFFFFF, false);
 
         int sx = px + SIDE + 66, sw = pw - SIDE - 66 - 82;
@@ -76,10 +75,22 @@ public class MenuScreen extends Screen {
         button(ctx, px + pw - 52, sorted ? "§bAZ" : "AZ");
         button(ctx, px + pw - 28, "X");
 
-        for (int i = 0; i < TABS.length; i++) {
-            int y = py + 60 + i * 26;
-            Hud.rounded(ctx, px + 6, y, 22, 22, cat.ordinal() == i ? 0xFF35353D : 0xFF1B1B20);
-            ctx.drawItem(new ItemStack(TABS[i]), px + 9, y + 3);
+        for (int i = 0; i < TABS_PL.length; i++) {
+            int y = py + 40 + i * 24;
+            Hud.rounded(ctx, px + 6, y, SIDE - 10, 20, cat.ordinal() == i ? 0xFF2A4A66 : 0xFF1B1B20);
+            ctx.drawText(textRenderer, pl ? TABS_PL[i] : TABS_EN[i], px + 14, y + 6, 0xFFFFFFFF, false);
+        }
+        // główka skina i nick w lewym dolnym rogu
+        if (client.player != null) {
+            Hud.rounded(ctx, px + 6, py + ph - 30, SIDE - 10, 24, 0xFF1B1B20);
+            PlayerSkinDrawer.draw(ctx, client.player.getSkinTextures(), px + 10, py + ph - 26, 16);
+            String nick = client.getSession().getUsername();
+            float scale = Math.min(1f, (SIDE - 36f) / textRenderer.getWidth(nick));
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate(px + 30, py + ph - 21, 0);
+            ctx.getMatrices().scale(scale, scale, 1);
+            ctx.drawText(textRenderer, nick, 0, 0, 0xFFFFFFFF, false);
+            ctx.getMatrices().pop();
         }
 
         ctx.enableScissor(px + SIDE, py + 34, px + pw, py + ph - 6);
@@ -89,7 +100,7 @@ public class MenuScreen extends Screen {
             int x = tileX(i), y = tileY(i), w = tileW();
             boolean hover = inList(mouseY) && inside(mouseX, mouseY, x, y, w, TILE_H);
             Hud.rounded(ctx, x, y, w, TILE_H, hover ? 0xFF222228 : 0xFF17171B);
-            ctx.drawItem(new ItemStack(m.icon), x + w / 2 - 8, y + 5);
+            ctx.drawTexture(m.icon, x + w / 2 - 9, y + 4, 18, 18, 0, 0, 64, 64, 64, 64);
             ctx.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(m.label(), w - 4),
                     x + w / 2, y + 25, 0xFFFFFFFF);
             String bind = binding == m ? "..." : m.key > 0
@@ -118,8 +129,8 @@ public class MenuScreen extends Screen {
             close();
             return true;
         }
-        for (int i = 0; i < TABS.length; i++) {
-            if (inside(mx, my, px + 6, py + 60 + i * 26, 22, 22)) {
+        for (int i = 0; i < TABS_PL.length; i++) {
+            if (inside(mx, my, px + 6, py + 40 + i * 24, SIDE - 10, 20)) {
                 cat = Module.Cat.values()[i];
                 scroll = 0;
                 return true;

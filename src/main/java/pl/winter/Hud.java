@@ -3,6 +3,7 @@ package pl.winter;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.BowItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -23,6 +24,7 @@ public class Hud {
     public static void render(DrawContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.world == null || mc.options.hudHidden) return;
+        Visuals.overlay(ctx);
         y = 6;
         boolean pl = WinterClient.polish;
 
@@ -91,6 +93,30 @@ public class Hud {
         if (Module.PACKS.enabled) {
             mc.getResourcePackManager().getEnabledProfiles()
                     .forEach(p -> pill(ctx, p.getDisplayName().getString()));
+        }
+        if (Module.SESSION.enabled) {
+            long s = (System.currentTimeMillis() - WinterClient.START) / 1000;
+            pill(ctx, String.format("%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60));
+        }
+        if (Module.SPEED.enabled) {
+            double dx = mc.player.getX() - mc.player.prevX, dz = mc.player.getZ() - mc.player.prevZ;
+            pill(ctx, String.format("%.1f m/s", Math.sqrt(dx * dx + dz * dz) * 20));
+        }
+        if (Module.FOOD.enabled) {
+            pill(ctx, (pl ? "Jedzenie: " : "Food: ") + mc.player.getHungerManager().getFoodLevel() + "/20");
+        }
+        if (Module.REACH.enabled) pill(ctx, String.format("Reach: %.2f", WinterClient.reach));
+        if (Module.SERVER.enabled) {
+            var server = mc.getCurrentServerEntry();
+            pill(ctx, server == null ? "Singleplayer" : server.address);
+        }
+        if (Module.TARGET.enabled && mc.targetedEntity instanceof LivingEntity target) {
+            pill(ctx, target.getName().getString() + " §c❤ " + (int) Math.ceil(target.getHealth()));
+        }
+        if (Module.EFFECTS.enabled) {
+            mc.player.getStatusEffects().forEach(e -> pill(ctx,
+                    e.getEffectType().value().getName().getString() + " " + (e.getAmplifier() + 1)
+                            + (e.isInfinite() ? "" : " (" + e.getDuration() / 20 + "s)")));
         }
         if (Module.ARMOR.enabled) {
             for (int i = 3; i >= 0; i--) {
