@@ -8,7 +8,10 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.ActionResult;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -22,7 +25,11 @@ import java.nio.file.Path;
 
 public class WinterClient implements ClientModInitializer {
     public static boolean polish = true;
-    public static KeyBinding menuKey;
+    public static KeyBinding menuKey, emoteKey;
+    public static int combo;
+    private long lastHit;
+    private Integer oldFov;
+    private boolean hitboxes, chunks;
     private boolean sprinting, bright, wasOnGround = true;
     private int age;
 
@@ -33,6 +40,21 @@ public class WinterClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> DiscordManager.stop());
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Winter Client Menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "Winter Client"));
+        emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Winter Client Emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "Winter Client"));
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (!world.isClient) return ActionResult.PASS;
+            combo++;
+            lastHit = System.currentTimeMillis();
+            if (Module.HIT_SOUND.enabled) player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.6f);
+            if (Module.HIT_PARTICLES.enabled) {
+                for (int i = 0; i < 12; i++) {
+                    world.addParticle(ParticleTypes.SNOWFLAKE, entity.getX(), entity.getBodyY(0.6), entity.getZ(),
+                            (Math.random() - 0.5) * 0.3, Math.random() * 0.2, (Math.random() - 0.5) * 0.3);
+                }
+            }
+            return ActionResult.PASS;
+        });
         HudRenderCallback.EVENT.register((context, tickDelta) -> Hud.render(context));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
@@ -40,6 +62,9 @@ public class WinterClient implements ClientModInitializer {
     private void tick(MinecraftClient mc) {
         while (menuKey.wasPressed()) {
             if (mc.currentScreen == null) mc.setScreen(new MenuScreen());
+        }
+        while (emoteKey.wasPressed()) {
+            if (mc.currentScreen == null && mc.player != null) mc.setScreen(new EmoteScreen());
         }
         long window = mc.getWindow().getHandle();
         for (Module m : Module.values()) {
@@ -51,6 +76,23 @@ public class WinterClient implements ClientModInitializer {
         }
         if (mc.player == null || mc.world == null) return;
         age++;
+        Emote.tick(mc);
+        if (mc.player.hurtTime > 0 || System.currentTimeMillis() - lastHit > 3000) combo = 0;
+
+        if (Module.FOV.enabled && oldFov == null) {
+            oldFov = mc.options.getFov().getValue();
+            mc.options.getFov().setValue(110);
+        } else if (!Module.FOV.enabled && oldFov != null) {
+            mc.options.getFov().setValue(oldFov);
+            oldFov = null;
+        }
+        if (Module.HITBOXES.enabled != hitboxes) {
+            hitboxes = Module.HITBOXES.enabled;
+            mc.getEntityRenderDispatcher().setRenderHitboxes(hitboxes);
+        }
+        if (Module.CHUNKS.enabled != chunks) {
+            chunks = mc.debugRenderer.toggleShowChunkBorder();
+        }
 
         if (Module.SPRINT.enabled) {
             mc.options.sprintKey.setPressed(true);

@@ -4,6 +4,18 @@
   "version": "1.0.0",
   "name": "Winter Client",
   "environment": "client",
-  "entrypoints": { "client": ["pl.winter.WinterClient"] },
-  "depends": { "fabricloader": ">=0.15", "minecraft": "1.20.6", "fabric-api": "*", "java": ">=21" }
+  "entrypoints": {
+    "client": [
+      "pl.winter.WinterClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15",
+    "minecraft": "1.20.6",
+    "fabric-api": "*",
+    "java": ">=21"
+  },
+  "mixins": [
+    "winterclient.mixins.json"
+  ]
 }
